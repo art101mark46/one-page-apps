@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vitals Tracker — Family Blood Pressure & Heart Rate Monitor</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for interactive trend visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- Toast Notification Container (Replaces native alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Modal Container (Replaces native prompt/confirm) -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden items-center justify-center p-4 transition-opacity">
+        <div id="modal-box" class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-6 transform transition-all">
+            <h3 id="modal-title" class="text-lg font-bold text-slate-900 mb-2">Modal Title</h3>
+            <p id="modal-message" class="text-sm text-slate-600 mb-4">Modal message content.</p>
+            <div id="modal-input-container" class="mb-5 hidden">
+                <label for="modal-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Name</label>
+                <input type="text" id="modal-input" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition" placeholder="Enter user name...">
+            </div>
+            <div class="flex justify-end gap-3">
+                <button id="modal-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancel</button>
+                <button id="modal-confirm-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition cursor-pointer">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <!-- Heart Pulse SVG Icon -->
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">Vitals Tracker</h1>
+                    <p class="text-xs text-slate-500">Blood Pressure & Heart Rate Log</p>
+                </div>
+            </div>
+
+            <!-- Global Export & Backup Actions -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="exportCurrentUserCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer" title="Export active user's records to CSV">
+                    <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    <span>Export <span id="export-user-label" class="font-semibold">Me</span> (CSV)</span>
+                </button>
+                <button onclick="exportAllUsersCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 shadow-xs transition cursor-pointer" title="Export all users' records to a single CSV">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    <span>Export All (CSV)</span>
+                </button>
+                <!-- Backup Dropdown / Buttons -->
+                <div class="relative inline-block">
+                    <button onclick="toggleBackupMenu()" id="backup-menu-btn" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer" title="JSON Backup & Restore">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                    </button>
+                    <div id="backup-menu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-40">
+                        <button onclick="exportJSONBackup()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
+                            Backup Data (JSON)
+                        </button>
+                        <label class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                            Restore Backup (JSON)
+                            <input type="file" id="json-import-input" accept=".json" class="hidden" onchange="importJSONBackup(event)">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- User Navigation Tabs -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between border-t border-slate-100 pt-2 overflow-x-auto no-scrollbar">
+                <nav id="user-tabs" class="flex items-center gap-1.5 pb-2" aria-label="User Profiles">
+                    <!-- Tabs rendered dynamically via JS -->
+                </nav>
+
+                <!-- Active User Controls (Rename / Delete User) -->
+                <div class="flex items-center gap-1 pb-2 pl-4 shrink-0">
+                    <button onclick="openRenameUserModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer" title="Rename current user">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                        <span class="hidden sm:inline">Rename</span>
+                    </button>
+                    <button id="delete-user-btn" onclick="openDeleteUserModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer" title="Remove current user">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        <span class="hidden sm:inline">Remove</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Summary KPI Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Latest Reading Card -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Latest Reading</span>
+                    <span id="stat-latest-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">No Data</span>
+                </div>
+                <div class="flex items-baseline gap-2 my-1">
+                    <span id="stat-latest-bp" class="text-2xl sm:text-3xl font-bold text-slate-900">— / —</span>
+                    <span class="text-xs font-medium text-slate-400">mmHg</span>
+                </div>
+                <p id="stat-latest-time" class="text-xs text-slate-500 mt-1">Record your first check below</p>
+            </div>
+
+            <!-- Average BP Card -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Average BP</span>
+                    <span id="stat-avg-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">—</span>
+                </div>
+                <div class="flex items-baseline gap-2 my-1">
+                    <span id="stat-avg-bp" class="text-2xl sm:text-3xl font-bold text-slate-900">— / —</span>
+                    <span class="text-xs font-medium text-slate-400">mmHg</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">Across <span id="stat-range-label">all</span> readings</p>
+            </div>
+
+            <!-- Average Heart Rate Card -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Average Pulse</span>
+                    <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-500 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd"></path></svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-2 my-1">
+                    <span id="stat-avg-hr" class="text-2xl sm:text-3xl font-bold text-slate-900">—</span>
+                    <span class="text-xs font-medium text-slate-400">bpm</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">Latest: <span id="stat-latest-hr" class="font-medium text-slate-700">—</span> bpm</p>
+            </div>
+
+            <!-- Total Entries Card -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Logged Checks</span>
+                    <span class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-2 my-1">
+                    <span id="stat-total-count" class="text-2xl sm:text-3xl font-bold text-slate-900">0</span>
+                    <span class="text-xs font-medium text-slate-400">records</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">Profile: <span id="stat-profile-name" class="font-semibold text-slate-700">Me</span></p>
+            </div>
+        </section>
+
+        <!-- Main Grid: Record Form + Trend Chart -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left Column: Log New Reading Form -->
+            <section class="lg:col-span-4 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs h-fit">
+                <div class="flex items-center justify-between mb-5">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Record New Check</h2>
+                        <p class="text-xs text-slate-500">Logging for <span id="form-user-name" class="font-semibold text-blue-600">Me</span></p>
+                    </div>
+                    <!-- Live Category Preview Pill -->
+                    <span id="live-category-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 transition-colors">
+                        Enter Vitals
+                    </span>
+                </div>
+
+                <form id="reading-form" onsubmit="handleAddReading(event)" class="space-y-4">
+                    <!-- Date & Time Picker -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="input-datetime" class="text-xs font-semibold text-slate-700">Date & Time</label>
+                            <button type="button" onclick="setNowDateTime()" class="text-xs font-semibold text-blue-600 hover:text-blue-800 transition cursor-pointer">Set to Now</button>
+                        </div>
+                        <input type="datetime-local" id="input-datetime" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition">
+                    </div>
+
+                    <!-- Systolic & Diastolic Grid -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="input-systolic" class="block text-xs font-semibold text-slate-700 mb-1.5">Systolic <span class="text-slate-400 font-normal">(SYS)</span></label>
+                            <div class="relative">
+                                <input type="number" id="input-systolic" min="40" max="300" required placeholder="120" oninput="updateLiveCategory()" class="w-full rounded-xl border border-slate-300 pl-3.5 pr-12 py-2.5 text-base font-semibold text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition">
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">mmHg</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="input-diastolic" class="block text-xs font-semibold text-slate-700 mb-1.5">Diastolic <span class="text-slate-400 font-normal">(DIA)</span></label>
+                            <div class="relative">
+                                <input type="number" id="input-diastolic" min="20" max="200" required placeholder="80" oninput="updateLiveCategory()" class="w-full rounded-xl border border-slate-300 pl-3.5 pr-12 py-2.5 text-base font-semibold text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition">
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">mmHg</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Heart Rate -->
+                    <div>
+                        <label for="input-hr" class="block text-xs font-semibold text-slate-700 mb-1.5">Heart Rate <span class="text-slate-400 font-normal">(Pulse)</span></label>
+                        <div class="relative">
+                            <input type="number" id="input-hr" min="25" max="250" required placeholder="72" class="w-full rounded-xl border border-slate-300 pl-3.5 pr-12 py-2.5 text-base font-semibold text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition">
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">bpm</span>
+                        </div>
+                    </div>
+
+                    <!-- Notes + Quick Tags -->
+                    <div>
+                        <label for="input-note" class="block text-xs font-semibold text-slate-700 mb-1.5">Notes <span class="text-slate-400 font-normal">(Optional)</span></label>
+                        <input type="text" id="input-note" maxlength="100" placeholder="e.g., Morning, Resting, After walk..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition">
+                        <div class="flex flex-wrap gap-1.5 mt-2">
+                            <button type="button" onclick="appendNoteTag('Morning')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs text-slate-600 transition cursor-pointer">Morning</button>
+                            <button type="button" onclick="appendNoteTag('Evening')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs text-slate-600 transition cursor-pointer">Evening</button>
+                            <button type="button" onclick="appendNoteTag('Resting')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs text-slate-600 transition cursor-pointer">Resting</button>
+                            <button type="button" onclick="appendNoteTag('After coffee')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs text-slate-600 transition cursor-pointer">After coffee</button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer mt-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                        <span>Save Reading</span>
+                    </button>
+                </form>
+
+                <!-- Live Blood Pressure Guidance Callout -->
+                <div id="live-guidance-box" class="hidden mt-4 p-3.5 rounded-xl border text-xs leading-relaxed transition-all">
+                    <div class="font-bold uppercase tracking-wide mb-0.5" id="live-guidance-title"></div>
+                    <p id="live-guidance-text"></p>
+                </div>
+
+                <!-- BP Guidelines Mini Legend (Chart Tiers) -->
+                <div class="mt-6 pt-5 border-t border-slate-100">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Blood Pressure Chart Reference</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: #4b7728;"></span><span class="text-slate-600"><strong class="text-slate-800">Low</strong> (&lt;90 / &lt;60)</span></div>
+                        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: #a3cc8f;"></span><span class="text-slate-600"><strong class="text-slate-800">Normal</strong> (90–119 / 60–79)</span></div>
+                        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: #ffd55a;"></span><span class="text-slate-600"><strong class="text-slate-800">Pre Hypertension</strong> (120–139 / 80–89)</span></div>
+                        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: #f27c22;"></span><span class="text-slate-600"><strong class="text-slate-800">High</strong> (140–159 / 90–99)</span></div>
+                        <div class="flex items-center gap-2 sm:col-span-2"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: #b84a0e;"></span><span class="text-slate-600"><strong class="text-slate-800">High (160–180+)</strong> (≥160 / ≥100)</span></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Interactive Trend Chart -->
+            <section class="lg:col-span-8 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Vitals Trend Over Time</h2>
+                        <p class="text-xs text-slate-500">Systolic, Diastolic & Heart Rate progression</p>
+                    </div>
+                    <!-- Date Range Filter Pills -->
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 self-start sm:self-auto" role="group">
+                        <button type="button" onclick="setDateFilter('7')" id="filter-7" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">7 Days</button>
+                        <button type="button" onclick="setDateFilter('30')" id="filter-30" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">30 Days</button>
+                        <button type="button" onclick="setDateFilter('all')" id="filter-all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-slate-900 shadow-xs">All Time</button>
+                    </div>
+                </div>
+
+                <!-- Chart Container -->
+                <div class="relative flex-1 min-h-[290px] w-full flex items-center justify-center">
+                    <canvas id="vitals-chart"></canvas>
+                    <!-- Empty Chart State -->
+                    <div id="chart-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
+                        <svg class="w-10 h-10 text-slate-300 mb-2" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+                        <p class="text-sm font-medium text-slate-600">No readings in this timeframe</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Add a blood pressure reading to visualize trends.</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- History Table Section -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Reading History — <span id="table-user-name" class="text-blue-600">Me</span></h2>
+                    <p class="text-xs text-slate-500">All recorded measurements sorted chronologically</p>
+                </div>
+
+                <!-- Search & Sort Controls -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <div class="relative">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        <input type="text" id="search-input" oninput="renderHistoryTable()" placeholder="Search notes or category..." class="w-full sm:w-56 rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition">
+                    </div>
+                    <select id="sort-select" onchange="renderHistoryTable()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 bg-white focus:border-blue-500 outline-none cursor-pointer">
+                        <option value="date-desc">Newest First</option>
+                        <option value="date-asc">Oldest First</option>
+                        <option value="sys-desc">Highest Systolic</option>
+                        <option value="sys-asc">Lowest Systolic</option>
+                        <option value="hr-desc">Highest Pulse</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Responsive Table Wrapper -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            <th class="py-3.5 px-6">Date & Time</th>
+                            <th class="py-3.5 px-4">Systolic</th>
+                            <th class="py-3.5 px-4">Diastolic</th>
+                            <th class="py-3.5 px-4">Heart Rate</th>
+                            <th class="py-3.5 px-4">Category</th>
+                            <th class="py-3.5 px-4">Notes</th>
+                            <th class="py-3.5 px-6 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-tbody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Rows rendered dynamically via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty History State -->
+            <div id="table-empty-state" class="hidden py-12 px-6 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                </div>
+                <h3 class="text-sm font-semibold text-slate-800">No readings found</h3>
+                <p class="text-xs text-slate-500 mt-1">Use the form above to record a new blood pressure check.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400 border-t border-slate-200/60 mt-8">
+        <p>All health records are stored locally in your browser. Remember to export CSV or JSON backups periodically.</p>
+    </footer>
+
+    <script>
+        // ==========================================
+        // STATE MANAGEMENT & LOCALSTORAGE PERSISTENCE
+        // ==========================================
+        const STORAGE_KEY = 'vitalstrack_bp_data_v1';
+        let chartInstance = null;
+
+        let appState = {
+            activeUserId: 'user_me',
+            dateFilter: 'all',
+            users: [
+                { id: 'user_me', name: 'Me' },
+            ],
+            readings: []
+        };
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.users) && parsed.users.length > 0) {
+                        appState = {
+                            activeUserId: parsed.activeUserId || parsed.users[0].id,
+                            dateFilter: parsed.dateFilter || 'all',
+                            users: parsed.users,
+                            readings: Array.isArray(parsed.readings) ? parsed.readings : []
+                        };
+                        if (!appState.users.some(u => u.id === appState.activeUserId)) {
+                            appState.activeUserId = appState.users[0].id;
+                        }
+                    }
+                }
+            } catch (err) {
+                console.error('Failed to load state from localStorage:', err);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (err) {
+                console.error('Failed to save state to localStorage:', err);
+                showToast('Warning: Could not save data to browser storage.', 'error');
+            }
+        }
+
+        function getActiveUser() {
+            return appState.users.find(u => u.id === appState.activeUserId) || appState.users[0];
+        }
+
+        function switchUser(userId) {
+            if (!appState.users.some(u => u.id === userId)) return;
+            appState.activeUserId = userId;
+            saveState();
+            renderAll();
+        }
+
+        function appendNoteTag(tag) {
+            const noteInput = document.getElementById('input-note');
+            const current = noteInput.value.trim();
+            if (!current) {
+                noteInput.value = tag;
+            } else if (!current.toLowerCase().includes(tag.toLowerCase())) {
+                noteInput.value = `${current}, ${tag}`;
+            }
+            noteInput.focus();
+        }
+
+        function renderUserTabs() {
+            const nav = document.getElementById('user-tabs');
+            const deleteBtn = document.getElementById('delete-user-btn');
+            if (!nav) return;
+
+            nav.innerHTML = '';
+
+            appState.users.forEach(user => {
+                const isActive = user.id === appState.activeUserId;
+                const count = appState.readings.filter(r => r.userId === user.id).length;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.title = isActive ? 'Double-click to rename profile' : `Switch to ${user.name}`;
+                btn.className = isActive
+                    ? 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 text-white shadow-xs transition cursor-pointer shrink-0'
+                    : 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0';
+
+                btn.innerHTML = `
+                    <span>${escapeHTML(user.name)}</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[11px] font-semibold ${isActive ? 'bg-blue-500 text-white' : 'bg-slate-200/80 text-slate-600'}">${count}</span>
+                `;
+
+                btn.addEventListener('click', () => {
+                    if (!isActive) {
+                        switchUser(user.id);
+                    }
+                });
+                btn.addEventListener('dblclick', () => {
+                    if (!isActive) switchUser(user.id);
+                    openRenameUserModal();
+                });
+
+                nav.appendChild(btn);
+            });
+
+            // "+ Add User" Tab Button
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.id = 'add-user-tab-btn';
+            addBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-blue-600 hover:bg-blue-50 border border-dashed border-blue-200 transition cursor-pointer shrink-0 ml-1';
+            addBtn.innerHTML = `
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                <span>Add User</span>
+            `;
+            addBtn.addEventListener('click', openAddUserModal);
+            nav.appendChild(addBtn);
+
+            // Disable Remove button if only 1 user exists
+            if (deleteBtn) {
+                if (appState.users.length <= 1) {
+                    deleteBtn.classList.add('opacity-40', 'cursor-not-allowed');
+                } else {
+                    deleteBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+                }
+            }
+        }
+
+        // ==========================================
+        // BLOOD PRESSURE CATEGORIZATION LOGIC
+        // ==========================================
+        function classifyBloodPressure(sys, dia) {
+            if (!sys || !dia || isNaN(sys) || isNaN(dia)) {
+                return {
+                    label: 'Enter Vitals',
+                    badgeClass: 'bg-slate-100 text-slate-500',
+                    badgeStyle: '',
+                    guidance: '',
+                    boxStyle: ''
+                };
+            }
+            if (sys >= 180 || dia >= 120) {
+                return {
+                    label: 'High blood pressure (180+)',
+                    badgeClass: 'text-white',
+                    badgeStyle: 'background-color: #b84a0e;',
+                    guidance: 'Reading is in the 180+ / 120+ upper high blood pressure band. Re-check after resting and seek prompt medical advice, especially if experiencing symptoms.',
+                    boxStyle: 'background-color: rgba(184, 74, 14, 0.10); border-color: #b84a0e; color: #7c3108;'
+                };
+            }
+            if (sys >= 160 || dia >= 100) {
+                return {
+                    label: 'High blood pressure (160+)',
+                    badgeClass: 'text-white',
+                    badgeStyle: 'background-color: #b84a0e;',
+                    guidance: 'Reading is in the 160–179 / 100–119 high blood pressure band. Contact your doctor or GP for evaluation and management.',
+                    boxStyle: 'background-color: rgba(184, 74, 14, 0.10); border-color: #b84a0e; color: #7c3108;'
+                };
+            }
+            if (sys >= 140 || dia >= 90) {
+                return {
+                    label: 'High blood pressure',
+                    badgeClass: 'text-white',
+                    badgeStyle: 'background-color: #f27c22;',
+                    guidance: 'Reading is in the 140–159 / 90–99 high blood pressure band. Monitor regularly and consult your GP about lifestyle changes or treatment.',
+                    boxStyle: 'background-color: rgba(242, 124, 34, 0.10); border-color: #f27c22; color: #9a480a;'
+                };
+            }
+            if (sys >= 120 || dia >= 80) {
+                return {
+                    label: 'Pre Hypertension',
+                    badgeClass: 'font-semibold',
+                    badgeStyle: 'background-color: #ffd55a; color: #5c3c00;',
+                    guidance: 'Reading is in the 120–139 / 80–89 Pre Hypertension band. Keep monitoring and consider healthy lifestyle adjustments.',
+                    boxStyle: 'background-color: rgba(255, 213, 90, 0.18); border-color: #eab308; color: #5c3c00;'
+                };
+            }
+            if (sys < 90 || dia < 60) {
+                return {
+                    label: 'Low blood pressure',
+                    badgeClass: 'text-white',
+                    badgeStyle: 'background-color: #4b7728;',
+                    guidance: 'Reading is in the Low blood pressure band (< 90 / < 60). If you feel dizzy, lightheaded, or faint, sit or lie down and consult a healthcare professional.',
+                    boxStyle: 'background-color: rgba(75, 119, 40, 0.10); border-color: #4b7728; color: #325219;'
+                };
+            }
+            return {
+                label: 'Normal blood pressure',
+                badgeClass: 'font-semibold',
+                badgeStyle: 'background-color: #a3cc8f; color: #1e3a12;',
+                guidance: 'Reading is in the Normal blood pressure band (90–119 / 60–79). Continue routine monitoring.',
+                boxStyle: 'background-color: rgba(163, 204, 143, 0.22); border-color: #7ab062; color: #1e3a12;'
+            };
+        }
+
+        // ==========================================
+        // UI INITIALIZATION & DATE HELPERS
+        // ==========================================
+        function setNowDateTime() {
+            const now = new Date();
+            // Adjust for local timezone offset to format YYYY-MM-DDTHH:MM
+            const tzOffsetMs = now.getTimezoneOffset() * 60000;
+            const localISOTime = new Date(now.getTime() - tzOffsetMs).toISOString().slice(0, 16);
+            document.getElementById('input-datetime').value = localISOTime;
+        }
+
+        function formatDisplayDateTime(isoStr) {
+            const dateObj = new Date(isoStr);
+            if (isNaN(dateObj.getTime())) return { date: isoStr, time: '' };
+            const date = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+            const time = dateObj.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+            return { date, time };
+        }
+
+        function updateLiveCategory() {
+            const sys = parseInt(document.getElementById('input-systolic').value, 10);
+            const dia = parseInt(document.getElementById('input-diastolic').value, 10);
+            const badge = document.getElementById('live-category-badge');
+            const guidanceBox = document.getElementById('live-guidance-box');
+            const guidanceTitle = document.getElementById('live-guidance-title');
+            const guidanceText = document.getElementById('live-guidance-text');
+
+            const category = classifyBloodPressure(sys, dia);
+            badge.textContent = category.label;
+            badge.className = `px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${category.badgeClass}`;
+            badge.style.cssText = category.badgeStyle;
+
+            if (category.guidance) {
+                guidanceTitle.textContent = `Chart Guidance — ${category.label}`;
+                guidanceText.textContent = category.guidance;
+                guidanceBox.style.cssText = category.boxStyle;
+                guidanceBox.classList.remove('hidden');
+            } else {
+                guidanceBox.classList.add('hidden');
+            }
+        }
+
+        // Custom Modal System
+        let modalConfirmCallback = null;
+
+        function showModal({ title, message, showInput = false, defaultValue = '', confirmText = 'Confirm', isDanger = false, onConfirm }) {
+            const backdrop = document.getElementById('modal-backdrop');
+            const titleEl = document.getElementById('modal-title');
+            const msgEl = document.getElementById('modal-message');
+            const inputContainer = document.getElementById('modal-input-container');
+            const inputEl = document.getElementById('modal-input');
+            const confirmBtn = document.getElementById('modal-confirm-btn');
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+            confirmBtn.textContent = confirmText;
+
+            confirmBtn.className = isDanger
+                ? 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition cursor-pointer'
+                : 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition cursor-pointer';
+
+            if (showInput) {
+                inputContainer.classList.remove('hidden');
+                inputEl.value = defaultValue;
+            } else {
+                inputContainer.classList.add('hidden');
+            }
+
+            modalConfirmCallback = () => {
+                const val = inputEl.value.trim();
+                onConfirm(val);
+                closeModal();
+            };
+
+            backdrop.classList.remove('hidden');
+            backdrop.classList.add('flex');
+
+            if (showInput) {
+                setTimeout(() => {
+                    inputEl.focus();
+                    inputEl.select();
+                }, 50);
+            }
+        }
+
+        function closeModal() {
+            const backdrop = document.getElementById('modal-backdrop');
+            backdrop.classList.add('hidden');
+            backdrop.classList.remove('flex');
+            modalConfirmCallback = null;
+        }
+
+        document.getElementById('modal-cancel-btn').addEventListener('click', closeModal);
+        document.getElementById('modal-confirm-btn').addEventListener('click', () => {
+            if (modalConfirmCallback) modalConfirmCallback();
+        });
+        document.getElementById('modal-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && modalConfirmCallback) {
+                e.preventDefault();
+                modalConfirmCallback();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !document.getElementById('modal-backdrop').classList.contains('hidden')) {
+                closeModal();
+            }
+        });
+
+        function openAddUserModal() {
+            showModal({
+                title: 'Add New Profile',
+                message: 'Create a separate tab to track blood pressure and heart rate for another family member.',
+                showInput: true,
+                defaultValue: '',
+                confirmText: 'Create Profile',
+                onConfirm: (name) => {
+                    if (!name) {
+                        showToast('Please enter a valid name.', 'error');
+                        return;
+                    }
+                    const newUser = {
+                        id: 'user_' + Date.now(),
+                        name: name
+                    };
+                    appState.users.push(newUser);
+                    appState.activeUserId = newUser.id;
+                    saveState();
+                    renderAll();
+                    showToast(`Profile "${name}" created.`);
+                }
+            });
+        }
+
+        function openRenameUserModal() {
+            const user = getActiveUser();
+            showModal({
+                title: 'Rename Profile',
+                message: `Enter a new display name for "${user.name}".`,
+                showInput: true,
+                defaultValue: user.name,
+                confirmText: 'Save Name',
+                onConfirm: (newName) => {
+                    if (!newName) {
+                        showToast('Name cannot be empty.', 'error');
+                        return;
+                    }
+                    user.name = newName;
+                    saveState();
+                    renderAll();
+                    showToast(`Renamed profile to "${newName}".`);
+                }
+            });
+        }
+
+        function openDeleteUserModal() {
+            if (appState.users.length <= 1) {
+                showToast('At least one user profile must remain.', 'error');
+                return;
+            }
+            const user = getActiveUser();
+            const userReadingsCount = appState.readings.filter(r => r.userId === user.id).length;
+
+            showModal({
+                title: `Remove "${user.name}"?`,
+                message: `Are you sure you want to delete "${user.name}" and all ${userReadingsCount} associated blood pressure reading(s)? This action cannot be undone.`,
+                showInput: false,
+                confirmText: 'Delete Profile',
+                isDanger: true,
+                onConfirm: () => {
+                    appState.users = appState.users.filter(u => u.id !== user.id);
+                    appState.readings = appState.readings.filter(r => r.userId !== user.id);
+                    appState.activeUserId = appState.users[0].id;
+                    saveState();
+                    renderAll();
+                    showToast(`Removed profile "${user.name}".`);
+                }
+            });
+        }
+
+        // ==========================================
+        // RECORDING & DELETING READINGS
+        // ==========================================
+        function handleAddReading(e) {
+            e.preventDefault();
+            const datetime = document.getElementById('input-datetime').value;
+            const systolic = parseInt(document.getElementById('input-systolic').value, 10);
+            const diastolic = parseInt(document.getElementById('input-diastolic').value, 10);
+            const heartRate = parseInt(document.getElementById('input-hr').value, 10);
+            const note = document.getElementById('input-note').value.trim();
+
+            if (!datetime || isNaN(systolic) || isNaN(diastolic) || isNaN(heartRate)) {
+                showToast('Please fill in all required vitals.', 'error');
+                return;
+            }
+
+            const newReading = {
+                id: 'rec_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+                userId: appState.activeUserId,
+                datetime,
+                systolic,
+                diastolic,
+                heartRate,
+                note
+            };
+
+            appState.readings.push(newReading);
+            saveState();
+
+            // Clear inputs and reset time to Now
+            document.getElementById('input-systolic').value = '';
+            document.getElementById('input-diastolic').value = '';
+            document.getElementById('input-hr').value = '';
+            document.getElementById('input-note').value = '';
+            setNowDateTime();
+            updateLiveCategory();
+
+            renderAll();
+            showToast('Blood pressure reading saved!');
+        }
+
+        function deleteReading(readingId) {
+            showModal({
+                title: 'Delete Reading?',
+                message: 'Are you sure you want to remove this entry from your history?',
+                confirmText: 'Delete',
+                isDanger: true,
+                onConfirm: () => {
+                    appState.readings = appState.readings.filter(r => r.id !== readingId);
+                    saveState();
+                    renderAll();
+                    showToast('Reading deleted.');
+                }
+            });
+        }
+
+        // ==========================================
+        // FILTERING, STATS, CHART & TABLE RENDERING
+        // ==========================================
+        function setDateFilter(range) {
+            appState.dateFilter = range;
+            saveState();
+            renderAll();
+        }
+
+        function getFilteredReadingsForActiveUser() {
+            const userReadings = appState.readings.filter(r => r.userId === appState.activeUserId);
+
+            if (appState.dateFilter === 'all') {
+                return userReadings;
+            }
+
+            const days = parseInt(appState.dateFilter, 10);
+            const cutoff = new Date();
+            cutoff.setDate(cutoff.getDate() - days);
+
+            return userReadings.filter(r => new Date(r.datetime) >= cutoff);
+        }
+
+        function renderStats() {
+            const activeUser = getActiveUser();
+            const allUserReadings = appState.readings
+                .filter(r => r.userId === activeUser.id)
+                .sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+
+            const filteredReadings = getFilteredReadingsForActiveUser();
+
+            // Update labels
+            document.getElementById('export-user-label').textContent = activeUser.name;
+            document.getElementById('stat-profile-name').textContent = activeUser.name;
+            document.getElementById('form-user-name').textContent = activeUser.name;
+            document.getElementById('table-user-name').textContent = activeUser.name;
+            document.getElementById('stat-total-count').textContent = allUserReadings.length;
+
+            const rangeLabels = { '7': 'last 7 days', '30': 'last 30 days', 'all': 'all' };
+            document.getElementById('stat-range-label').textContent = rangeLabels[appState.dateFilter] || 'all';
+
+            // Latest reading
+            const latestBpEl = document.getElementById('stat-latest-bp');
+            const latestTimeEl = document.getElementById('stat-latest-time');
+            const latestBadgeEl = document.getElementById('stat-latest-badge');
+            const latestHrEl = document.getElementById('stat-latest-hr');
+
+            if (allUserReadings.length > 0) {
+                const latest = allUserReadings[0];
+                const { date, time } = formatDisplayDateTime(latest.datetime);
+                const cat = classifyBloodPressure(latest.systolic, latest.diastolic);
+
+                latestBpEl.textContent = `${latest.systolic} / ${latest.diastolic}`;
+                latestTimeEl.textContent = `${date} at ${time}`;
+                latestBadgeEl.textContent = cat.label;
+                latestBadgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${cat.badgeClass}`;
+                latestBadgeEl.style.cssText = cat.badgeStyle;
+                latestHrEl.textContent = latest.heartRate;
+            } else {
+                latestBpEl.textContent = '— / —';
+                latestTimeEl.textContent = 'No readings recorded yet';
+                latestBadgeEl.textContent = 'No Data';
+                latestBadgeEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600';
+                latestBadgeEl.style.cssText = '';
+                latestHrEl.textContent = '—';
+            }
+
+            // Averages (across filtered range)
+            const avgBpEl = document.getElementById('stat-avg-bp');
+            const avgBadgeEl = document.getElementById('stat-avg-badge');
+            const avgHrEl = document.getElementById('stat-avg-hr');
+
+            if (filteredReadings.length > 0) {
+                const sumSys = filteredReadings.reduce((acc, r) => acc + r.systolic, 0);
+                const sumDia = filteredReadings.reduce((acc, r) => acc + r.diastolic, 0);
+                const sumHr = filteredReadings.reduce((acc, r) => acc + r.heartRate, 0);
+
+                const avgSys = Math.round(sumSys / filteredReadings.length);
+                const avgDia = Math.round(sumDia / filteredReadings.length);
+                const avgHr = Math.round(sumHr / filteredReadings.length);
+                const avgCat = classifyBloodPressure(avgSys, avgDia);
+
+                avgBpEl.textContent = `${avgSys} / ${avgDia}`;
+                avgBadgeEl.textContent = avgCat.label;
+                avgBadgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${avgCat.badgeClass}`;
+                avgBadgeEl.style.cssText = avgCat.badgeStyle;
+                avgHrEl.textContent = avgHr;
+            } else {
+                avgBpEl.textContent = '— / —';
+                avgBadgeEl.textContent = '—';
+                avgBadgeEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600';
+                avgBadgeEl.style.cssText = '';
+                avgHrEl.textContent = '—';
+            }
+        }
+
+        function renderChart() {
+            // Update filter button styles
+            ['7', '30', 'all'].forEach(key => {
+                const btn = document.getElementById(`filter-${key}`);
+                if (appState.dateFilter === key) {
+                    btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-slate-900 shadow-xs';
+                } else {
+                    btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+                }
+            });
+
+            const filtered = getFilteredReadingsForActiveUser()
+                .slice()
+                .sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
+
+            const emptyState = document.getElementById('chart-empty-state');
+            const canvas = document.getElementById('vitals-chart');
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                if (chartInstance) {
+                    chartInstance.destroy();
+                    chartInstance = null;
+                }
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            const labels = filtered.map(r => {
+                const { date, time } = formatDisplayDateTime(r.datetime);
+                return `${date} ${time}`;
+            });
+            const sysData = filtered.map(r => r.systolic);
+            const diaData = filtered.map(r => r.diastolic);
+            const hrData = filtered.map(r => r.heartRate);
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            const ctx = canvas.getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Systolic (mmHg)',
+                            data: sysData,
+                            borderColor: '#e11d48', // rose-600
+                            backgroundColor: 'rgba(225, 29, 72, 0.1)',
+                            borderWidth: 2.5,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            tension: 0.25
+                        },
+                        {
+                            label: 'Diastolic (mmHg)',
+                            data: diaData,
+                            borderColor: '#2563eb', // blue-600
+                            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                            borderWidth: 2.5,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            tension: 0.25
+                        },
+                        {
+                            label: 'Heart Rate (bpm)',
+                            data: hrData,
+                            borderColor: '#10b981', // emerald-500
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointRadius: 3.5,
+                            pointHoverRadius: 5,
+                            tension: 0.25
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                                boxWidth: 8,
+                                font: { family: 'Inter', size: 12, weight: '500' }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleFont: { family: 'Inter', size: 12 },
+                            bodyFont: { family: 'Inter', size: 12 },
+                            padding: 10,
+                            cornerRadius: 10
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                maxTicksLimit: 7,
+                                font: { family: 'Inter', size: 11 },
+                                color: '#64748b'
+                            }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            suggestedMin: 50,
+                            suggestedMax: 160,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                color: '#64748b'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderHistoryTable() {
+            const tbody = document.getElementById('history-tbody');
+            const emptyState = document.getElementById('table-empty-state');
+            const searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+            const sortMode = document.getElementById('sort-select').value;
+
+            let list = appState.readings.filter(r => r.userId === appState.activeUserId);
+
+            // Search filter
+            if (searchQuery) {
+                list = list.filter(r => {
+                    const cat = classifyBloodPressure(r.systolic, r.diastolic).label.toLowerCase();
+                    const note = (r.note || '').toLowerCase();
+                    const dateStr = formatDisplayDateTime(r.datetime).date.toLowerCase();
+                    return cat.includes(searchQuery) || note.includes(searchQuery) || dateStr.includes(searchQuery);
+                });
+            }
+
+            // Sort
+            list.sort((a, b) => {
+                if (sortMode === 'date-desc') return new Date(b.datetime) - new Date(a.datetime);
+                if (sortMode === 'date-asc') return new Date(a.datetime) - new Date(b.datetime);
+                if (sortMode === 'sys-desc') return b.systolic - a.systolic;
+                if (sortMode === 'sys-asc') return a.systolic - b.systolic;
+                if (sortMode === 'hr-desc') return b.heartRate - a.heartRate;
+                return 0;
+            });
+
+            tbody.innerHTML = '';
+
+            if (list.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            list.forEach(r => {
+                const { date, time } = formatDisplayDateTime(r.datetime);
+                const cat = classifyBloodPressure(r.systolic, r.diastolic);
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/90 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-3.5 px-6 whitespace-nowrap">
+                        <div class="font-medium text-slate-900">${escapeHTML(date)}</div>
+                        <div class="text-xs text-slate-400">${escapeHTML(time)}</div>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="font-bold text-slate-900">${r.systolic}</span> <span class="text-xs text-slate-400">mmHg</span>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="font-bold text-slate-900">${r.diastolic}</span> <span class="text-xs text-slate-400">mmHg</span>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="font-semibold text-slate-800">${r.heartRate}</span> <span class="text-xs text-slate-400">bpm</span>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${cat.badgeClass}" style="${cat.badgeStyle}" title="${escapeHTML(cat.guidance)}">${cat.label}</span>
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-600 max-w-xs truncate" title="${escapeHTML(r.note || '')}">
+                        ${r.note ? escapeHTML(r.note) : '<span class="text-slate-300">—</span>'}
+                    </td>
+                    <td class="py-3.5 px-6 text-right whitespace-nowrap">
+                        <button onclick="deleteReading('${r.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Delete record">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderAll() {
+            renderUserTabs();
+            renderStats();
+            renderChart();
+            renderHistoryTable();
+        }
+
+        // ==========================================
+        // EXPORT & BACKUP FUNCTIONALITY (CSV & JSON)
+        // ==========================================
+        function escapeCSVField(val) {
+            const str = String(val ?? '');
+            if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+                return `"${str.replace(/"/g, '""')}"`;
+            }
+            return str;
+        }
+
+        function triggerDownload(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        function splitDateAndTimeForCSV(isoStr) {
+            if (!isoStr || !isoStr.includes('T')) return { date: isoStr, time: '' };
+            const [date, time] = isoStr.split('T');
+            return { date, time };
+        }
+
+        function exportCurrentUserCSV() {
+            const user = getActiveUser();
+            const userReadings = appState.readings
+                .filter(r => r.userId === user.id)
+                .sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+
+            if (userReadings.length === 0) {
+                showToast(`No readings to export for ${user.name}.`, 'error');
+                return;
+            }
+
+            const headers = ['Date', 'Time', 'Systolic (mmHg)', 'Diastolic (mmHg)', 'Heart Rate (bpm)', 'Category', 'Notes'];
+            const rows = userReadings.map(r => {
+                const { date, time } = splitDateAndTimeForCSV(r.datetime);
+                const category = classifyBloodPressure(r.systolic, r.diastolic).label;
+                return [
+                    escapeCSVField(date),
+                    escapeCSVField(time),
+                    escapeCSVField(r.systolic),
+                    escapeCSVField(r.diastolic),
+                    escapeCSVField(r.heartRate),
+                    escapeCSVField(category),
+                    escapeCSVField(r.note || '')
+                ].join(',');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const safeName = user.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            const today = new Date().toISOString().slice(0, 10);
+            triggerDownload(csvContent, `bp_records_${safeName}_${today}.csv`, 'text/csv;charset=utf-8;');
+            showToast(`Exported ${userReadings.length} records for ${user.name}.`);
+        }
+
+        function exportAllUsersCSV() {
+            if (appState.readings.length === 0) {
+                showToast('No readings available to export.', 'error');
+                return;
+            }
+
+            const userMap = {};
+            appState.users.forEach(u => { userMap[u.id] = u.name; });
+
+            const sorted = appState.readings.slice().sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+            const headers = ['User', 'Date', 'Time', 'Systolic (mmHg)', 'Diastolic (mmHg)', 'Heart Rate (bpm)', 'Category', 'Notes'];
+
+            const rows = sorted.map(r => {
+                const userName = userMap[r.userId] || 'Unknown';
+                const { date, time } = splitDateAndTimeForCSV(r.datetime);
+                const category = classifyBloodPressure(r.systolic, r.diastolic).label;
+                return [
+                    escapeCSVField(userName),
+                    escapeCSVField(date),
+                    escapeCSVField(time),
+                    escapeCSVField(r.systolic),
+                    escapeCSVField(r.diastolic),
+                    escapeCSVField(r.heartRate),
+                    escapeCSVField(category),
+                    escapeCSVField(r.note || '')
+                ].join(',');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const today = new Date().toISOString().slice(0, 10);
+            triggerDownload(csvContent, `bp_records_all_users_${today}.csv`, 'text/csv;charset=utf-8;');
+            showToast(`Exported ${sorted.length} total records.`);
+        }
+
+        // JSON Backup & Restore
+        function toggleBackupMenu() {
+            const menu = document.getElementById('backup-menu');
+            menu.classList.toggle('hidden');
+        }
+
+        window.addEventListener('click', (e) => {
+            const menu = document.getElementById('backup-menu');
+            const btn = document.getElementById('backup-menu-btn');
+            if (!menu.contains(e.target) && !btn.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        function exportJSONBackup() {
+            document.getElementById('backup-menu').classList.add('hidden');
+            const today = new Date().toISOString().slice(0, 10);
+            triggerDownload(JSON.stringify(appState, null, 2), `vitalstrack_backup_${today}.json`, 'application/json');
+            showToast('Full JSON backup downloaded.');
+        }
+
+        function importJSONBackup(event) {
+            document.getElementById('backup-menu').classList.add('hidden');
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!imported || !Array.isArray(imported.users) || !Array.isArray(imported.readings)) {
+                        throw new Error('Invalid backup format');
+                    }
+                    showModal({
+                        title: 'Restore Backup?',
+                        message: `This will replace your current profiles and records with ${imported.users.length} user(s) and ${imported.readings.length} reading(s) from the backup file.`,
+                        confirmText: 'Restore Data',
+                        onConfirm: () => {
+                            appState = {
+                                activeUserId: imported.activeUserId || imported.users[0].id,
+                                dateFilter: imported.dateFilter || 'all',
+                                users: imported.users,
+                                readings: imported.readings
+                            };
+                            saveState();
+                            renderAll();
+                            showToast('Backup restored successfully!');
+                        }
+                    });
+                } catch (err) {
+                    showToast('Invalid JSON backup file.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // ==========================================
+        // UTILITIES (TOASTS & XSS ESCAPING)
+        // ==========================================
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-rose-600' : 'bg-slate-900';
+
+            toast.className = `${bgClass} text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `
+                <span>${escapeHTML(message)}</span>
+            `;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ==========================================
+        // BOOTSTRAP APP
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            setNowDateTime();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
