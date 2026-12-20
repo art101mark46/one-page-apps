@@ -1,0 +1,7 @@
+{
+  "name": "safe-cracker",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Two-player pass-and-play and online board game with shared wheels and a configurable board designer."
+}

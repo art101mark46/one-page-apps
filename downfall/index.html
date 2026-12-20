@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b111a" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="description" content="Safe Cracker — a cozy two-player board game of rotating safes and a race to the tray, plus The Dial, a solo safe-cracking puzzle. Play pass-and-play or online through your family's LANPub server." />
+  <title>Safe Cracker — A Digital Board Game</title>
+  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23145bb8'/%3E%3Ccircle cx='32' cy='23' r='11' fill='%23f3ede0'/%3E%3Ccircle cx='44' cy='38' r='11' fill='%23f3ede0'/%3E%3Ccircle cx='20' cy='38' r='11' fill='%23f3ede0'/%3E%3Ccircle cx='32' cy='54' r='7' fill='%23f2c21b'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="#" id="brandLink" aria-label="Safe Cracker home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="15.5"/><circle cx="22" cy="22" r="9.5"/><path d="M22 4.5v5M22 34.5v5M4.5 22h5M34.5 22h5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="22" cy="22" r="3.4"/></svg>
+        </span>
+        <span class="brand-word">SAFE CRACKER</span>
+      </a>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="rulesBtn" title="How to play" aria-label="How to play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2-2.6 3.6"/><circle cx="12" cy="17.3" r="0.9" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button class="icon-btn" id="soundBtn" title="Sound on" aria-label="Toggle sound" aria-pressed="true">
+          <svg class="sound-on-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18.2 6.5a8 8 0 0 1 0 11"/></svg>
+          <svg class="sound-off-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
+        </button>
+        <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.3 2.3-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.55V21h-3.25v-.61A1.7 1.7 0 0 0 10.25 18.8a1.7 1.7 0 0 0-1.88.34l-.06.06-2.3-2.3.06-.06A1.7 1.7 0 0 0 6.4 15a1.7 1.7 0 0 0-1.55-1.03H4.25v-3.25h.6A1.7 1.7 0 0 0 6.4 9.7a1.7 1.7 0 0 0-.34-1.88L6 7.76l2.3-2.3.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 11.25 4.3V3.7h3.25v.6a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.3 2.3-.06.06a1.7 1.7 0 0 0-.34 1.88 1.7 1.7 0 0 0 1.55 1.03h.6v3.25h-.6A1.7 1.7 0 0 0 19.4 15Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="board-column" aria-label="Safe Cracker board">
+        <div class="board-wrap" id="boardWrap">
+          <div class="board-stage" id="boardStage">
+            <svg id="boardSvg" class="board-svg" viewBox="0 0 640 940" role="img" aria-label="Safe Cracker game board"></svg>
+            <div class="chip-layer" id="chipLayer" aria-hidden="true"></div>
+            <div class="board-glow" id="boardGlow" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="board-caption">
+          <span id="boardSideCaption">Player 1 · near side</span>
+          <span class="board-caption-dot">•</span>
+          <span id="boardCaptionNote">Shared wheels, mirrored for each player</span>
+        </div>
+      </section>
+
+      <aside class="panel" aria-label="Game controls">
+        <div class="turn-card" id="turnCard">
+          <div class="turn-eyebrow" id="turnEyebrow">YOUR TURN</div>
+          <div class="turn-main">
+            <span class="turn-dot" id="turnDot"></span>
+            <span id="turnName">Player 1</span>
+          </div>
+          <div class="turn-sub" id="turnSub">Yellow &amp; green</div>
+        </div>
+
+        <div class="panel-section" id="wheelPanel">
+          <p class="status-text" id="statusText" aria-live="polite">Choose a wheel to turn.</p>
+          <div class="wheel-buttons" id="wheelButtons" role="group" aria-label="Choose a wheel"></div>
+        </div>
+
+        <div class="panel-section solo-panel hidden" id="soloPanel">
+          <div class="section-heading">
+            <h2>The Dial</h2>
+            <span>100 positions</span>
+          </div>
+          <p class="solo-status" id="soloStatus" aria-live="polite">Turn the dial. Listen and feel for the combination.</p>
+          <div class="solo-actions">
+            <button class="text-btn small" id="soloNewBtn">New crack</button>
+          </div>
+        </div>
+
+        <div class="rotate-panel" id="rotatePanel">
+          <button class="rotate-btn" id="rotateLeft" aria-label="Turn wheel anticlockwise">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M25.5 12.5A10.5 10.5 0 1 0 27.2 18.5"/>
+              <path d="M26.5 3.8 20.4 9l6.1 5.2"/>
+            </svg>
+          </button>
+          <button class="rotate-btn" id="rotateRight" aria-label="Turn wheel clockwise">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M6.5 12.5A10.5 10.5 0 1 1 4.8 18.5"/>
+              <path d="M5.5 3.8 11.6 9l-6.1 5.2"/>
+            </svg>
+          </button>
+          <div class="click-readout">
+            <span id="clickCount">0</span>
+            <small id="clickLabel">clicks</small>
+          </div>
+        </div>
+
+        <button class="primary-btn" id="endTurnBtn" disabled>End Turn</button>
+
+        <div class="panel-section tray-progress">
+          <div class="section-heading">
+            <h2>Your tray</h2>
+            <span id="trayCount">0 / 10</span>
+          </div>
+          <div id="progressRows"></div>
+        </div>
+
+        <div class="net-status hidden" id="netStatus">
+          <span class="net-dot" id="netDot"></span>
+          <span id="netText">Offline</span>
+          <button class="mini-btn hidden" id="copyRoomBtn">Copy code</button>
+        </div>
+
+        <div class="panel-hint" id="panelHint">
+          <span class="hint-group"><span class="keycap">←</span><span class="keycap">→</span> turn</span>
+          <span class="hint-sep">·</span>
+          <span class="hint-group"><span class="keycap">1</span>–<span class="keycap">0</span> wheel</span>
+          <span class="hint-sep">·</span>
+          <span class="hint-group"><span class="keycap">Enter</span> end turn</span>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="site-footer">
+      <span>Safe Cracker — a two-player race through a shared wheel machine.</span>
+      <span>Inspired by classic tabletop wheel games. Not affiliated with any toy company.</span>
+    </footer>
+  </div>
+
+  <!-- ============ START / LOBBY ============ -->
+  <div class="modal" id="startModal" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+    <div class="modal-card start-card">
+      <div class="start-kicker">A face-to-face race to the bottom</div>
+      <div class="start-logo" id="startTitle">SAFE CRACKER</div>
+      <p class="start-blurb">Turn the shared wheels, drop your ten discs, and get every disc into the tray in order before your opponent — without knowing what is happening on the other side of the board.</p>
+
+      <div class="mode-grid" id="modeGrid">
+        <button class="mode-card" id="localModeBtn">
+          <span class="mode-icon" aria-hidden="true">👥</span>
+          <span class="mode-title">Pass &amp; Play</span>
+          <span class="mode-copy">Two players, one device. The board is passed between turns.</span>
+          <span class="mode-cta">Start local game</span>
+        </button>
+        <button class="mode-card" id="onlineModeBtn">
+          <span class="mode-icon" aria-hidden="true">🌐</span>
+          <span class="mode-title">Play Online</span>
+          <span class="mode-copy">Create a room code and play from two devices through your family's LANPub server.</span>
+          <span class="mode-cta">Connect two players</span>
+        </button>
+        <button class="mode-card" id="soloModeBtn">
+          <span class="mode-icon" aria-hidden="true">🔓</span>
+          <span class="mode-title">Solo Crack</span>
+          <span class="mode-copy">The Dial: one hundred positions, a hidden combination, and audio clues. Turn until it opens.</span>
+          <span class="mode-cta">Start The Dial</span>
+        </button>
+      </div>
+
+      <div class="online-panel hidden" id="onlinePanel">
+        <div class="online-panel-head">
+          <button class="text-btn" id="onlineBackBtn">← Back</button>
+          <span>Online play</span>
+        </div>
+        <button class="primary-btn wide" id="createRoomBtn">Create a room</button>
+        <div class="or-line"><span>or join with a code</span></div>
+        <form class="join-row" id="joinForm">
+          <input id="roomCodeInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="6" placeholder="ROOM CODE" aria-label="Room code" />
+          <button class="secondary-btn" type="submit">Join</button>
+        </form>
+        <p class="fine-print" id="onlineFinePrint">Uses your family's LANPub server. No internet or accounts needed.</p>
+        <button class="text-btn small" id="openKeysFromLobby">LANPub settings</button>
+      </div>
+
+      <div class="lobby-wait hidden" id="lobbyWait">
+        <div class="lobby-wait-head">
+          <button class="text-btn" id="cancelLobbyBtn">← Cancel</button>
+          <span id="lobbyWaitLabel">Waiting for player 2</span>
+        </div>
+        <div class="room-code-block">
+          <span class="room-code-label">Room code</span>
+          <button class="room-code" id="roomCodeDisplay" title="Copy room code">----</button>
+          <span class="fine-print" id="roomCodeHint">Share this code with your opponent.</span>
+        </div>
+        <div class="waiting-anim" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p class="fine-print" id="lobbyStatus">Connecting to LANPub…</p>
+      </div>
+
+      <div class="start-footer">
+        <button class="text-btn" id="rulesFromStart">How to play</button>
+        <button class="text-btn" id="boardDesignFromStart">Board designer</button>
+        <button class="text-btn" id="settingsFromStart">Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PASS DEVICE ============ -->
+  <div class="modal hidden" id="passModal" role="dialog" aria-modal="true" aria-labelledby="passTitle">
+    <div class="modal-card pass-card">
+      <div class="pass-flourish" id="passFlourish" aria-hidden="true"></div>
+      <div class="pass-eyebrow">PASS THE DEVICE</div>
+      <h2 id="passTitle">Player 2, you're up</h2>
+      <p id="passCopy">Hand the device to Player 2. Player 1, look away — the other side of the board is private.</p>
+      <button class="primary-btn wide" id="revealBtn">I'm Player 2 — show my board</button>
+      <p class="fine-print">Tip: each side has different wheel notches, so you never know exactly how a turn will affect your opponent.</p>
+    </div>
+  </div>
+
+  <!-- ============ END GAME ============ -->
+  <div class="modal hidden" id="endModal" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <div class="modal-card end-card">
+      <div class="end-burst" id="endBurst" aria-hidden="true"></div>
+      <div class="end-eyebrow" id="endEyebrow">GAME OVER</div>
+      <h2 id="endTitle">Player 1 wins</h2>
+      <p id="endReason"></p>
+      <div class="end-summary" id="endSummary"></div>
+      <div class="end-actions">
+        <button class="primary-btn" id="rematchBtn">Play again</button>
+        <button class="secondary-btn" id="endMenuBtn">Main menu</button>
+      </div>
+      <p class="fine-print hidden" id="endWaitNote">Waiting for the host to start a rematch…</p>
+    </div>
+  </div>
+
+  <!-- ============ BOARD DESIGNER ============ -->
+  <div class="modal hidden" id="designerModal" role="dialog" aria-modal="true" aria-labelledby="designerTitle">
+    <div class="modal-card designer-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="designerTitle">Board designer</h2>
+          <p class="designer-help">Design Player 1's side. Player 2 automatically gets the mirror image, with their own hidden notch layout. Drag wheels to move them, drag a port around its wheel to change its angle, or click an exit then Shift-click an entry to connect them.</p>
+        </div>
+        <button class="close-btn" data-close="designerModal" aria-label="Close board designer">×</button>
+      </div>
+
+      <div class="designer-tabs" id="designerTabs" role="tablist" aria-label="Choose a wheel"></div>
+
+      <div class="designer-body">
+        <div class="designer-controls" id="designerControls"></div>
+        <div class="designer-preview-wrap">
+          <svg id="designerPreview" class="designer-preview" viewBox="0 0 640 940" role="img" aria-label="Board design preview"></svg>
+        </div>
+      </div>
+
+      <div class="designer-share">
+        <div class="designer-share-head">
+          <h3>Share this board</h3>
+          <p class="designer-help small">Copy this short code and send it to a friend. They paste it into their designer and load it to play the same layout.</p>
+        </div>
+        <div class="designer-share-row">
+          <input id="designerCode" class="designer-code" type="text" spellcheck="false" autocomplete="off" aria-label="Board share code" placeholder="Paste a board code here" />
+          <button type="button" class="secondary-btn small" id="designerCopyCodeBtn">Copy code</button>
+          <button type="button" class="secondary-btn small" id="designerLoadCodeBtn">Load code</button>
+        </div>
+      </div>
+
+      <p class="designer-error hidden" id="designerError" role="alert"></p>
+
+      <div class="modal-actions designer-actions">
+        <button class="text-btn" id="designerResetBtn">Reset default</button>
+        <span class="designer-actions-gap"></span>
+        <button class="secondary-btn" data-close="designerModal">Cancel</button>
+        <button class="primary-btn" id="designerSaveBtn">Save board</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ RULES ============ -->
+  <div class="modal hidden" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="modal-card rules-card">
+      <div class="modal-head">
+        <h2 id="rulesTitle">How to play Safe Cracker</h2>
+        <button class="close-btn" data-close="rulesModal" aria-label="Close rules">×</button>
+      </div>
+      <div class="rules-copy">
+        <p class="rules-lede">The board is a vertical machine with one to ten wheels. Both players share the same wheels, but each player sees only their own side — and the notches on one side are arranged differently from the other.</p>
+
+        <h3>Setup</h3>
+        <p>Each player controls two colours, five numbered discs each. At the start, discs 1–5 of each colour sit in the chutes at the top of your side, in order. By default they all feed the top wheel through a single merged entry.</p>
+
+        <h3>On your turn</h3>
+        <ol>
+          <li>Choose <strong>one wheel</strong> and turn it as far as you like, in either direction. Each click is one notch.</li>
+          <li>Discs resting in that wheel's notches ride around and drop when a notch reaches an exit. A disc can also settle straight into the next wheel's entry.</li>
+          <li>Each notch can pick up <strong>only one disc per turn</strong>, and each exit can release <strong>only one disc per turn</strong>. You can keep spinning, but a notch that has already taken a disc or an exit that has already delivered one stays empty until your next turn.</li>
+          <li>You cannot turn the same wheel that was turned on the immediately previous turn.</li>
+          <li>Press <strong>End Turn</strong> when you're done. You must turn at least once.</li>
+        </ol>
+
+        <h3>How to win</h3>
+        <p>Get all ten of your discs into the bottom tray. For each colour, disc 1 must arrive first, then 2, then 3, 4 and 5. The two colours can be interleaved in any order.</p>
+        <p class="rule-danger"><strong>Careful:</strong> if any of your discs reaches the tray out of numerical order, you lose immediately — even if it fell on your opponent's turn. Safe, steady turns keep your discs in order; frantic back-and-forth can scramble them.</p>
+
+        <h3>The default route</h3>
+        <p>The stock board uses a non-crossing zigzag: <strong>W1 → W2 → W3 → W4 → W5 → tray</strong>. Wheel 1 has one merged entry and one exit, and each lower wheel has one entry and one exit. That keeps discs flowing instead of colliding at crossings.</p>
+
+        <h3>Board designer</h3>
+        <p>Open <strong>Board designer</strong> from the main menu or Settings. Add or remove wheels (one to ten), pick a wheel, then change its size and its notch count. A wheel can have one to five notches, but small wheels cannot fit five, so the slider caps itself to what the rim allows.</p>
+        <p>Each wheel can have up to five entries and five exits. Drag a wheel to move it on the board. Drag an entry or exit around the rim to change its angle. To connect an exit to an entry, click the exit and then Shift-click the entry; the route appears in the live preview. You can also use the dropdowns. The design is saved on your device.</p>
+        <p>The designer also sets <strong>The Dial combination</strong>: 3–5 click counts for solo play. It always starts clockwise and alternates. The combination travels with the board in saved designs, share codes, and online games.</p>
+        <p>In online play the host's saved design is sent with the game, and rematches keep the same board. You can also copy the short <strong>share code</strong> shown in the designer and send it to someone; they paste it into their designer and press Load to get the exact same board.</p>
+
+        <h3>Solo Crack: The Dial</h3>
+        <p>Choose <strong>Solo Crack</strong> on the main menu to face one large safe dial with 100 positions, numbered <strong>0, 5, 10 … 95</strong> clockwise from the top. The designer sets a combination of 3–5 click counts; it always starts clockwise and alternates direction.</p>
+        <ul class="control-list">
+          <li>Turn the dial clockwise or anticlockwise. One click moves one position.</li>
+          <li>Each step counts clicks from wherever the dial currently sits. Reversing direction before a step is finished resets only that step's progress.</li>
+          <li>Correctness is signalled by <strong>sound and vibration only</strong>. There is no stage light and no fail state.</li>
+          <li>When the safe opens, the result shows <strong>Opened in X clicks</strong> and the minimum possible clicks.</li>
+          <li>Edit the combination in <strong>Board designer → The Dial combination</strong>. Directions are generated automatically.</li>
+        </ul>
+
+        <h3>Mirrored sides</h3>
+        <p>Player 2 sits on the far side of the same physical board, so everything they see is mirrored left-to-right. Their right-hand rotation is the opposite physical direction, and their entry and exit points appear on the opposite side. Both players still turn the same shared wheels.</p>
+
+        <h3>Controls</h3>
+        <ul class="control-list">
+          <li><strong>Click a wheel</strong> to choose it, then use the <strong>↺ / ↻</strong> buttons, the <strong>arrow keys</strong>, or <strong>drag the wheel</strong> to turn it.</li>
+          <li><strong>1–9</strong> select a wheel and <strong>0</strong> selects wheel ten; <strong>Enter</strong> ends your turn.</li>
+          <li><strong>Pass &amp; Play:</strong> the board is hidden behind a pass screen between turns.</li>
+          <li><strong>Online:</strong> each player sees only their own side. Moves sync through your family's LANPub server.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div class="modal hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card settings-card">
+      <div class="modal-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="close-btn" data-close="settingsModal" aria-label="Close settings">×</button>
+      </div>
+      <div class="settings-body">
+        <div class="setting-row">
+          <div>
+            <label class="setting-label" for="soundToggle">Sound effects</label>
+            <p class="setting-help">Ratchets, drops and a small victory jingle.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="soundToggle" />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div class="setting-group">
+          <h3>Game server</h3>
+          <p class="setting-help">Online play uses your family's LANPub server. Leave this blank when the game is opened from the LANPub Games page. Otherwise, enter the address shown on the server phone — for example <code>http://192.168.43.1:8787</code>.</p>
+          <label class="setting-label" for="serverUrlInput">LANPub address</label>
+          <input class="text-input" id="serverUrlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.43.1:8787" />
+          <p class="fine-print" id="keysAppliedNote">Leave this blank when the game is opened from the LANPub Games page.</p>
+        </div>
+
+        <div class="setting-group">
+          <h3>Board</h3>
+          <p class="setting-help">Change wheel sizes and notches, add or remove wheels, and choose where every disc travels. Player 2 always sees the mirror image of your design.</p>
+          <button class="secondary-btn" id="boardDesignFromSettings">Open board designer</button>
+        </div>
+
+        <div class="setting-group">
+          <h3>Session</h3>
+          <button class="secondary-btn" id="leaveGameBtn">Leave current game</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary-btn" data-close="settingsModal">Cancel</button>
+        <button class="primary-btn" id="saveSettingsBtn">Save settings</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      function showBootError(message) {
+        if (document.getElementById('bootError')) {
+          document.getElementById('bootError').querySelector('p').textContent = message;
+          return;
+        }
+        var box = document.createElement('div');
+        box.id = 'bootError';
+        box.setAttribute('role', 'alert');
+        box.style.cssText = 'position:fixed;inset:auto 16px 16px 16px;z-index:9999;max-width:640px;margin:0 auto;padding:16px 18px;border-radius:14px;border:1px solid rgba(242,194,27,.5);background:#1b2635;color:#f3ede0;font:14px/1.5 system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.55)';
+        var title = document.createElement('strong');
+        title.textContent = 'Safe Cracker could not start';
+        var text = document.createElement('p');
+        text.style.margin = '6px 0 0';
+        text.textContent = message;
+        box.append(title, text);
+        document.body.appendChild(box);
+      }
+
+      if (location.protocol === 'file:') {
+        showBootError('This game uses ES modules, so it must be served over HTTP. Open a terminal in the game folder and run "python3 -m http.server 8000", then visit http://localhost:8000/.');
+      }
+
+      window.addEventListener('error', function (event) {
+        var target = event.target;
+        if (target && target.tagName === 'SCRIPT') {
+          var src = target.src || '';
+          showBootError('A game script failed to load (' + (src || 'app.js') + '). If you just updated the game, hard-refresh the page (Ctrl+Shift+R or Cmd+Shift+R).');
+        } else if (event.message && !window.safeCracker) {
+          showBootError('Startup error: ' + event.message);
+        }
+      }, true);
+
+      window.addEventListener('unhandledrejection', function (event) {
+        if (window.safeCracker) return;
+        showBootError('Startup error: ' + (event.reason && event.reason.message ? event.reason.message : String(event.reason)));
+      });
+    })();
+  </script>
+  <script type="module" src="app.js?v=7"></script>
+</body>
+</html>
