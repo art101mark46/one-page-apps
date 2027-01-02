@@ -18,8 +18,105 @@ body{margin:0;padding:14px;background:radial-gradient(ellipse at top,#2c425a,var
 // Future Hearth adapters can exchange actions/snapshots; no transport is needed for local play.
 const N=15,MID=112,RACK=7,ALPH='ABCDEFGHIJKLMNOPQRSTUVWXYZ',POINTS={A:1,B:3,C:3,D:2,E:1,F:4,G:2,H:4,I:1,J:7,K:5,L:2,M:3,N:1,O:1,P:3,Q:9,R:1,S:1,T:1,U:2,V:4,W:4,X:7,Y:4,Z:9,'?':0};
 const COUNTS={A:8,B:2,C:3,D:4,E:11,F:2,G:3,H:3,I:8,J:1,K:1,L:4,M:3,N:6,O:7,P:2,Q:1,R:6,S:5,T:6,U:4,V:2,W:2,X:1,Y:2,Z:1,'?':3};
-const BONUS=Array(N*N).fill('');function sym(type,r,c){for(const [a,b] of [[r,c],[r,N-1-c],[N-1-r,c],[N-1-r,N-1-c],[c,r],[c,N-1-r],[N-1-c,r],[N-1-c,N-1-r]])BONUS[a*N+b]=type}
-sym('TW',0,4);sym('TW',2,7);sym('DW',1,1);sym('DW',3,5);sym('DW',5,5);sym('TL',2,3);sym('TL',4,7);sym('TL',6,6);sym('DL',0,7);sym('DL',1,4);sym('DL',3,7);sym('DL',4,5);sym('DL',5,7);BONUS[MID]='DW';
+const BONUS = Array(N * N).fill('');
+
+function square(type, row, column) {
+    BONUS[(row - 1) * N + (column - 1)] = type;
+}
+
+// Row 1
+square('TW', 1, 1);
+square('DL', 1, 4);
+square('TW', 1, 8);
+square('DL', 1, 12);
+square('TW', 1, 15);
+
+// Row 2
+square('DW', 2, 2);
+square('TL', 2, 6);
+square('TL', 2, 10);
+square('DW', 2, 14);
+
+// Row 3
+square('DW', 3, 3);
+square('DL', 3, 7);
+square('DL', 3, 9);
+square('DW', 3, 13);
+
+// Row 4
+square('DL', 4, 1);
+square('DW', 4, 4);
+square('DL', 4, 8);
+square('DW', 4, 12);
+square('DL', 4, 15);
+
+// Row 5
+square('DW', 5, 5);
+square('TL', 5, 11);
+
+// Row 6
+square('TL', 6, 2);
+square('TL', 6, 6);
+square('TL', 6, 10);
+square('TL', 6, 14);
+
+// Row 7
+square('DL', 7, 3);
+square('DL', 7, 7);
+square('DL', 7, 9);
+square('DL', 7, 13);
+
+// Row 8
+square('TW', 8, 1);
+square('DL', 8, 4);
+square('DL', 8, 12);
+square('TW', 8, 15);
+
+// Row 9
+square('DL', 9, 3);
+square('DL', 9, 7);
+square('DL', 9, 9);
+square('DL', 9, 13);
+
+// Row 10
+square('TL', 10, 2);
+square('TL', 10, 6);
+square('TL', 10, 10);
+square('TL', 10, 14);
+
+// Row 11
+square('DW', 11, 5);
+square('TL', 11, 11);
+
+// Row 12
+square('DL', 12, 1);
+square('DW', 12, 4);
+square('DL', 12, 8);
+square('DW', 12, 12);
+square('DL', 12, 15);
+
+// Row 13
+square('DW', 13, 3);
+square('DL', 13, 7);
+square('DL', 13, 9);
+square('DW', 13, 13);
+
+// Row 14
+square('DW', 14, 2);
+square('TL', 14, 6);
+square('TL', 14, 10);
+square('DW', 14, 14);
+
+// Row 15
+square('TW', 15, 1);
+square('DL', 15, 4);
+square('TW', 15, 8);
+square('DL', 15, 12);
+square('TW', 15, 15);
+
+// Centre star
+square('DW', 8, 8);
+ 
 const $=id=>document.getElementById(id);
 function rng(s){let x=s.seed|0;x^=x<<13;x^=x>>>17;x^=x<<5;s.seed=x>>>0;return s.seed/4294967296}
 function shuffle(s,a){for(let i=a.length-1;i>0;i--){let j=Math.floor(rng(s)*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
